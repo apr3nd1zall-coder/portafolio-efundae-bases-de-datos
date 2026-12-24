@@ -1,0 +1,7 @@
+id,cliente,fecha,monto,estado
+p-101, C01 ,2026-01-03,"12,50", PAGADO
+p-102,C02,2026-01-04,20.00,pendiente
+p-102,C02,2026-01-04,20.00,pendiente
+p-103,C02,2026-01-32,15.00,pagado
+p-104,C03,2026-01-06,5.75,pagado
+

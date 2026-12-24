@@ -1,0 +1,44 @@
+{
+  "csv": 5,
+  "sql": 3,
+  "rejected": [
+    {
+      "id": "p-103",
+      "source": "csv",
+      "reason": "Fecha inválida"
+    }
+  ],
+  "duplicated": 1,
+  "conflicts": [
+    {
+      "id": "P-102",
+      "kept": "sql",
+      "previous": "csv",
+      "incoming": "sql"
+    }
+  ],
+  "loaded": 5,
+  "byStatus": [
+    {
+      "estado": "pagado",
+      "pedidos": 4,
+      "centimos": 5050
+    },
+    {
+      "estado": "pendiente",
+      "pedidos": 1,
+      "centimos": 800
+    }
+  ],
+  "bySource": [
+    {
+      "origen": "csv",
+      "pedidos": 2
+    },
+    {
+      "origen": "sql",
+      "pedidos": 3
+    }
+  ],
+  "replayVerified": true
+}
