@@ -1,0 +1,93 @@
+name: Nivel 5 - Reto 3 - Galera
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/nivel-5-reto-3-galera.yml'
+permissions:
+  contents: read
+jobs:
+  galera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Probar clúster y recuperación
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cat > Dockerfile <<'EOF'
+          FROM ubuntu:24.04
+          RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends mariadb-server galera-4 rsync && rm -rf /var/lib/apt/lists/*
+          COPY iniciar.sh /usr/local/bin/iniciar-galera
+          ENTRYPOINT ["bash", "/usr/local/bin/iniciar-galera"]
+          EOF
+          cat > iniciar.sh <<'EOF'
+          set -eu
+          mkdir -p /run/mysqld /var/lib/galera-lab
+          chown mysql:mysql /run/mysqld /var/lib/galera-lab
+          if [ ! -d /var/lib/galera-lab/mysql ]; then
+            mariadb-install-db --user=mysql --datadir=/var/lib/galera-lab >/dev/null
+          fi
+          exec mariadbd --user=mysql --datadir=/var/lib/galera-lab \
+            --bind-address=0.0.0.0 --binlog-format=ROW --innodb-autoinc-lock-mode=2 \
+            --wsrep-on=ON --wsrep-provider=/usr/lib/galera/libgalera_smm.so \
+            --wsrep-node-name="$NODE" --wsrep-node-address="$NODE" \
+            --wsrep-cluster-name=efundae-galera --wsrep-cluster-address="$PEERS" \
+            --wsrep-sst-method=rsync "$@"
+          EOF
+          cleanup() {
+            for node in g1 g2 g3 g4; do
+              docker logs --tail 18 "$node" 2>&1 || true
+              docker rm -f "$node" >/dev/null 2>&1 || true
+            done
+            docker network rm galera-lab >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker build -t efundae-galera .
+          docker network create --internal galera-lab
+          start() {
+            local node="$1" peers="$2"; shift 2
+            docker run -d --name "$node" --network galera-lab \
+              -e NODE="$node" -e PEERS="$peers" efundae-galera "$@"
+          }
+          sql() { docker exec "$1" mariadb -NBe "$2"; }
+          wait_state() {
+            local node="$1" size="$2" observed
+            for attempt in {1..90}; do
+              if observed=$(sql "$node" "SELECT CONCAT_WS(':', (SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='WSREP_CLUSTER_SIZE'), (SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='WSREP_CLUSTER_STATUS'), (SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='WSREP_LOCAL_STATE_COMMENT'))" 2>/dev/null) && [[ "$observed" == "$size:Primary:Synced" ]]; then
+                printf '%s: %s\n' "$node" "$observed"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "No convergió $node a $size:Primary:Synced" >&2
+            return 1
+          }
+          assert_rows() {
+            local node="$1" expected="$2" result
+            result=$(sql "$node" 'SET SESSION wsrep_sync_wait=1; SELECT COUNT(*) FROM reto.pedidos;')
+            [[ "$result" == "$expected" ]]
+            printf '%s: %s filas verificadas\n' "$node" "$result"
+          }
+          start g1 gcomm:// --wsrep-new-cluster
+          wait_state g1 1
+          start g2 gcomm://g1
+          wait_state g2 2
+          start g3 gcomm://g1,g2
+          for node in g1 g2 g3; do wait_state "$node" 3; done
+          sql g1 "CREATE DATABASE reto; CREATE TABLE reto.pedidos(id INT PRIMARY KEY, material VARCHAR(60)) ENGINE=InnoDB; INSERT INTO reto.pedidos VALUES(1,'Cuaderno');"
+          for node in g1 g2 g3; do assert_rows "$node" 1; done
+          start g4 gcomm://g1,g2,g3
+          wait_state g4 4
+          assert_rows g4 1
+          docker stop g4
+          for node in g1 g2 g3; do wait_state "$node" 3; done
+          docker kill g1
+          for node in g2 g3; do wait_state "$node" 2; done
+          sql g2 "INSERT INTO reto.pedidos VALUES(2,'Cinturón');"
+          assert_rows g2 2
+          assert_rows g3 2
+          docker rm g1
+          start g1 gcomm://g2,g3
+          for node in g1 g2 g3; do wait_state "$node" 3; assert_rows "$node" 2; done
+          echo 'VALIDADO: 3 nodos, alta y baja del cuarto nodo, fallo, escritura con mayoría y recuperación.'
