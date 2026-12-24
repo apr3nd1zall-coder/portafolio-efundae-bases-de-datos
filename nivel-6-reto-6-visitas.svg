@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="270" viewBox="0 0 640 270" role="img" aria-labelledby="t">
+<title id="t">Visitas simuladas por página</title>
+<rect width="640" height="270" fill="#f3f6f7"/>
+<text x="30" y="46" font-family="system-ui,sans-serif" font-size="24" fill="#193742">Visitas simuladas por página</text>
+<text x="30" y="99" font-family="system-ui,sans-serif" font-size="16">/catalogo</text>
+<rect x="150" y="77" width="365" height="30" rx="4" fill="#146b77"/>
+<text x="527" y="99" font-family="system-ui,sans-serif" font-size="16">6</text>
+<text x="30" y="154" font-family="system-ui,sans-serif" font-size="16">/</text>
+<rect x="150" y="132" width="183" height="30" rx="4" fill="#146b77"/>
+<text x="345" y="154" font-family="system-ui,sans-serif" font-size="16">3</text>
+<text x="30" y="209" font-family="system-ui,sans-serif" font-size="16">/contacto</text>
+<rect x="150" y="187" width="183" height="30" rx="4" fill="#146b77"/>
+<text x="345" y="209" font-family="system-ui,sans-serif" font-size="16">3</text>
+</svg>
